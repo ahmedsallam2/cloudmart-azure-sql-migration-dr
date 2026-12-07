@@ -7,7 +7,7 @@ Protect **both** databases, `LabSales` and `LabOps`, so they fail over **togethe
 This part has four steps:
 
 1. **3a.** Create the failover group ✅
-2. **3b.** Validate the listeners
+2. **3b.** Validate the listeners ✅
 3. **3c.** Planned failover of both databases to West US 3
 4. **3d.** Planned failback to Central US
 
@@ -71,3 +71,49 @@ The group page shows the two servers on the map, Central US **Primary** and West
 And the two listener endpoints:
 
 ![Listener endpoints](images/03-fog-listeners.png)
+
+## 3b. Validate the listeners
+
+SSMS 22 on the VM connects to the **listener names**, not to the server names. Same `sqladmin` login, since both servers have it.
+
+![Connect to the read-write listener](images/03-fog-connect-listener.png)
+
+The test query shows which physical server answered and whether the database accepts writes:
+
+```sql
+SELECT @@SERVERNAME AS ServerName, DB_NAME() AS Db,
+       DATABASEPROPERTYEX(DB_NAME(), 'Updateability') AS Mode;
+INSERT INTO dbo.DrProbe (Note) VALUES (N'fog: before failover, via listener');
+SELECT TOP 3 * FROM dbo.DrProbe ORDER BY ProbeId DESC;
+```
+
+### Read-write listener: `sallam-cloudmart-fog.database.windows.net`
+
+Both databases are served by `sallam-cloudmart-sql-cus` in **READ_WRITE** mode, and the probe row is written through the listener:
+
+![LabSales through the read-write listener](images/03-fog-rw-labsales.png)
+
+![LabOps through the read-write listener](images/03-fog-rw-labops.png)
+
+### Read-only listener: `sallam-cloudmart-fog.secondary.database.windows.net`
+
+Both databases are served by `sallam-cloudmart-sql-wus3` in **READ_ONLY** mode:
+
+![LabSales through the read-only listener](images/03-fog-ro-labsales.png)
+
+![LabOps through the read-only listener](images/03-fog-ro-labops.png)
+
+| Listener | Database | Server that answered | Mode |
+|---|---|---|---|
+| `sallam-cloudmart-fog.database.windows.net` | `LabSales` | `sallam-cloudmart-sql-cus` | READ_WRITE |
+| `sallam-cloudmart-fog.database.windows.net` | `LabOps` | `sallam-cloudmart-sql-cus` | READ_WRITE |
+| `sallam-cloudmart-fog.secondary.database.windows.net` | `LabSales` | `sallam-cloudmart-sql-wus3` | READ_ONLY |
+| `sallam-cloudmart-fog.secondary.database.windows.net` | `LabOps` | `sallam-cloudmart-sql-wus3` | READ_ONLY |
+
+## 3c. Planned failover of both databases to West US 3
+
+Failover group page → **...** on the West US 3 row (Secondary) → **Failover** → **Yes**. One action moves both databases.
+
+After the failover, West US 3 is **Primary** and Central US is **Secondary**. The listener names have not changed:
+
+![Failover group after failover](images/03-fog-after-failover.png)
