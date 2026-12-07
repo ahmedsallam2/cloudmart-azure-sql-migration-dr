@@ -8,7 +8,7 @@ This part has six steps:
 
 1. **1a.** Resource group and source VM ✅
 2. **1b.** Source databases and sample data ✅
-3. **1c.** Migration assessment
+3. **1c.** Migration assessment ✅
 4. **1d.** Target Azure SQL server and empty databases ✅
 5. **1e.** DMS offline migration with a Self-hosted Integration Runtime
 6. **1f.** Validation and results
@@ -176,16 +176,50 @@ The older tools are retired: Data Migration Assistant (July 2025) and the Azure 
 | Open the migration page | Object Explorer → right-click the instance → **Migrate SQL Server** |
 | Run it | **Database Assessment** → **Run Assessment** → select `LabSales` and `LabOps` |
 
+The VM image came with **SSMS 20.2.1**, which has no migration component, so SSMS 22 was installed next to it (the two versions install side by side).
+
 The assessment reads metadata only. It reports readiness per target (Azure SQL Database, Azure SQL Managed Instance, SQL Server on Azure VM), compatibility findings, a recommended size and an estimated monthly cost.
 
-Run the assessment against both databases, check the **Azure SQL Database** target, and keep the HTML report.
+### Steps
 
-Record:
+SSMS 22 (22.12.1) with the **Hybrid and Migration** workload:
 
-| Database | Issues found | Recommended target |
-|---|---|---|
-| `LabSales` | _to fill_ | _to fill_ |
-| `LabOps` | _to fill_ | _to fill_ |
+![SSMS 22 installer with Hybrid and Migration](images/01-assess-ssms22-workload.png)
+
+The new **Migrate SQL Server** entry on the instance's right-click menu:
+
+![Migrate SQL Server menu](images/01-assess-migrate-menu.png)
+
+The migration page has four steps: migration assessment, provision target, migrate data, and modernize. The instance shows as **Not Arc-enabled**, so the assessment runs locally from SSMS.
+
+![Migration landing page](images/01-assess-landing.png)
+
+### Result
+
+The report is an HTML file saved on the VM under `C:\Users\<user>\AppData\Local\Microsoft\SqlAssessment\`. It assessed 2 of 2 databases.
+
+![Assessment report header](images/01-assess-report-header.png)
+
+| | Azure SQL Database (PaaS) | Azure SQL Managed Instance (PaaS) | SQL Server on Azure VM (IaaS) |
+|---|---|---|---|
+| Recommended | **Yes** | | |
+| Operational ease | High | Medium | Low |
+| Scaling ease | High | Medium | Low |
+| Migration readiness | Ready | Ready | Ready |
+| Databases ready / ready with conditions | 2 / 0 | 2 / 0 | 2 / 0 |
+| Issues / warnings | 0 / 0 | 0 / 0 | 0 / 0 |
+| Minimum target configuration | Hyperscale, elastic pool, 4 vCores, 10 GB | Next-Gen General Purpose, 4 vCores, 32 GB | `Standard_D2ads_v5` |
+| Estimated monthly cost (West US, pay as you go) | $589.87 | $490.26 | $91.70 |
+
+![Migration targets and cost](images/01-assess-report-targets.png)
+
+![Readiness findings and recommended SKU](images/01-assess-report-readiness.png)
+
+**Both databases are ready for Azure SQL Database with no issues and no warnings**, so no schema change is needed before the migration.
+
+### Why the target is Basic and not the recommended Hyperscale
+
+The report says its sizing uses *default moderate utilization assumptions because live performance data is unavailable*: it saw only metadata, no real workload. Our two databases hold a few dozen rows and have no traffic, so 4 vCores is far more than needed. The target stays on **Basic (5 DTU, 2 GB)**, about $5 per database per month, which supports everything this project uses: DMS, geo-replication and failover groups. For a real CloudMart workload, the size would be chosen from performance data collected over time, and Part 4 compares production-sized tiers.
 
 ## 1d. Target Azure SQL server and databases
 
