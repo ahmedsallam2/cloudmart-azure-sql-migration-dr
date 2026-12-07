@@ -1,0 +1,9 @@
+# Never commit secrets or local exports
+*.env
+*.pfx
+*credentials*
+*.bak
+*.bacpac
+
+# Editor settings
+.vscode/
