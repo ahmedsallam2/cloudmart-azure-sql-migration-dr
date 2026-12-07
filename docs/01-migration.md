@@ -11,7 +11,7 @@ This part has six steps:
 3. **1c.** Migration assessment ✅
 4. **1d.** Target Azure SQL server and empty databases ✅
 5. **1e.** DMS offline migration with a Self-hosted Integration Runtime ✅
-6. **1f.** Validation and results
+6. **1f.** Validation and results ✅
 
 ## Concepts
 
@@ -380,16 +380,46 @@ Both finished with **Succeeded**:
 
 Run [`sql/02-validate.sql`](../sql/02-validate.sql) on the source and on the target, section by section, and compare.
 
+### Connect to the target from the VM
+
+SSMS 22 on the VM connects to `sallam-cloudmart-sql-cus.database.windows.net` with SQL authentication. The VM reaches it because the server firewall has **Allow Azure services** on.
+
+![Source and target connected in SSMS](images/01-val-target-connected.png)
+
+### Target results
+
+`LabSales` on the target:
+
+![LabSales on the target: tables, FK, constraints, indexes](images/01-val-target-labsales-1.png)
+
+![LabSales on the target: checksums, totals per customer, grand total](images/01-val-target-labsales-2.png)
+
+`LabOps` on the target: 3 rows.
+
+![LabOps on the target](images/01-val-target-labops.png)
+
+### Source results
+
+The same queries on the source (`localhost` on the VM):
+
+![LabSales on the source](images/01-val-source-labsales.png)
+
+![LabOps on the source](images/01-val-source-labops.png)
+
+### Comparison
+
 | Check | Source | Target | Match |
 |---|---|---|---|
-| `Customers` rows | 10 | | |
-| `Orders` rows | 15 | | |
-| `LabSales.DrProbe` rows | 1 | | |
-| `LabOps.DrProbe` rows | 3 | | |
-| `FK_Orders_Customers` present and trusted | Yes | | |
-| `Customers` checksum | | | |
-| `Orders` checksum | | | |
-| Orders grand total | 4004.59 | | |
+| `Customers` rows | 10 | 10 | ✅ |
+| `Orders` rows | 15 | 15 | ✅ |
+| `LabOps.DrProbe` rows | 3 | 3 | ✅ |
+| `FK_Orders_Customers` (Orders → Customers) present | Yes | Yes | ✅ |
+| `Customers` checksum | -437,713,728 | -437,713,728 | ✅ |
+| `Orders` checksum | 557,312,677 | 557,312,677 | ✅ |
+| `LabOps.DrProbe` checksum | 1,129,783,993 | 1,129,783,993 | ✅ |
+| Orders grand total | 4,004.59 | 4,004.59 | ✅ |
+
+Every check matches: the schema, the relationship and every row arrived unchanged.
 
 ## Results
 

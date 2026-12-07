@@ -59,7 +59,7 @@ All resources are tagged `Project: CloudMart`.
 
 | # | Part | Azure concepts | Status |
 |---|---|---|---|
-| 1 | [Database migration](docs/01-migration.md) | SQL Server on VM, migration assessment, DMS offline migration, Self-hosted IR | In progress |
+| 1 | [Database migration](docs/01-migration.md) | SQL Server on VM, migration assessment, DMS offline migration, Self-hosted IR | Done |
 | 2 | Active Geo-Replication | Readable secondary, planned failover and failback | Not started |
 | 3 | Failover Group | Multi-database failover, listener endpoints | Not started |
 | 4 | DR and cost comparison | RPO, RTO, pricing, recommendation | Not started |
