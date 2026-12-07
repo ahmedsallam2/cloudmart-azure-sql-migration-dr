@@ -6,10 +6,10 @@ Move `LabSales` and `LabOps` from SQL Server 2022 on a Windows VM to **Azure SQL
 
 This part has six steps:
 
-1. **1a.** Resource group and source VM
-2. **1b.** Source databases and sample data
+1. **1a.** Resource group and source VM ✅
+2. **1b.** Source databases and sample data ✅
 3. **1c.** Migration assessment
-4. **1d.** Target Azure SQL server and empty databases
+4. **1d.** Target Azure SQL server and empty databases ✅
 5. **1e.** DMS offline migration with a Self-hosted Integration Runtime
 6. **1f.** Validation and results
 
@@ -150,15 +150,35 @@ Run [`sql/01-create-source-databases.sql`](../sql/01-create-source-databases.sql
 | `LabSales` | `DrProbe` | 1 | Probe table for DR tests |
 | `LabOps` | `DrProbe` | 3 | Probe table for DR tests |
 
-### Screenshots
+### Result
 
-- `images/01-source-tables.png`: Object Explorer showing both databases and their tables
-- `images/01-source-counts.png`: result of the quick check (10, 15, 1, 3)
-- `images/01-source-diagram.png`: database diagram or FK query showing Customers → Orders
+The script ran in one go. The quick check at the end returns the expected row counts: 10, 15, 1 and 3.
+
+![Row counts on the source](images/01-source-counts.png)
+
+Both databases with their tables: `LabOps` has `DrProbe`; `LabSales` has `Customers`, `DrProbe` and `Orders`.
+
+![Source tables in Object Explorer](images/01-source-tables.png)
+
+The relationship between customers and orders exists: `FK_Orders_Customers`, child `Orders`, parent `Customers`.
+
+![Foreign key on the source](images/01-source-fk.png)
 
 ## 1c. Migration assessment
 
-Run the assessment against both databases with target **Azure SQL Database** and keep the report.
+### Tool
+
+The older tools are retired: Data Migration Assistant (July 2025) and the Azure SQL Migration extension for Azure Data Studio (February 2026). The assessment now lives in **SSMS 22 or later**, in the **Hybrid and Migration** workload.
+
+| Step | Where |
+|---|---|
+| Add the workload | Visual Studio Installer → SSMS → **Modify** → **Hybrid and Migration** → **Modify** |
+| Open the migration page | Object Explorer → right-click the instance → **Migrate SQL Server** |
+| Run it | **Database Assessment** → **Run Assessment** → select `LabSales` and `LabOps` |
+
+The assessment reads metadata only. It reports readiness per target (Azure SQL Database, Azure SQL Managed Instance, SQL Server on Azure VM), compatibility findings, a recommended size and an estimated monthly cost.
+
+Run the assessment against both databases, check the **Azure SQL Database** target, and keep the HTML report.
 
 Record:
 
