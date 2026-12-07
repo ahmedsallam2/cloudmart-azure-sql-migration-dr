@@ -10,7 +10,7 @@ This part has six steps:
 2. **1b.** Source databases and sample data ✅
 3. **1c.** Migration assessment ✅
 4. **1d.** Target Azure SQL server and empty databases ✅
-5. **1e.** DMS offline migration with a Self-hosted Integration Runtime
+5. **1e.** DMS offline migration with a Self-hosted Integration Runtime ✅
 6. **1f.** Validation and results
 
 ## Concepts
@@ -265,7 +265,116 @@ The source VM is in **East US** and the target server in **Central US**. The DR 
 
 ## 1e. DMS offline migration
 
-_To fill while doing it: DMS resource, SHIR registration, source and target connections, table selection, start time, end time, status._
+### Database Migration Service
+
+Portal → **Azure Database Migration Services** → **+ Create**
+
+| Field | Value | Why |
+|---|---|---|
+| Source server type | SQL Server | |
+| Target server type | Azure SQL Database | |
+| Database Migration Service | Database Migration Service | The current service. It supports SQL Server to Azure SQL DB, MI and VM |
+
+![Migration scenario](images/01-dms-scenario.png)
+
+| Field | Value | Why |
+|---|---|---|
+| Resource group | `sallam-cloudmart-RG` | |
+| Location | Central US | Same region as the target server |
+| Migration service name | `sallam-cloudmart-dms` | |
+
+![Create the Database Migration Service](images/01-dms-create.png)
+
+Right after creation, **Settings → Integration runtime** shows the runtime as **not registered**, with 0 nodes: DMS exists in Azure but has no agent yet to reach the source.
+
+![Integration runtime not registered](images/01-dms-ir-not-registered.png)
+
+### Self-hosted Integration Runtime
+
+**Configure integration runtime** on the DMS page gives the download link and two authentication keys. The keys work like passwords: anyone holding one can register a machine to this DMS, so they are not stored anywhere in the repo or in screenshots.
+
+On the VM:
+
+1. Download **Microsoft Integration Runtime** 5.72.9813.1 (the latest on the download page) and install it with the defaults.
+2. Paste **Key 1** in **Register Integration Runtime (Self-hosted)** and select **Register**.
+
+![Register with the authentication key](images/01-ir-register-key.png)
+
+3. The node takes the VM's name, `sallam-sqlvm`, in the runtime `default-ir`. **Enable remote access from intranet** is turned **off**: it is only needed when several IR nodes talk to each other, and this setup has one node.
+
+![New IR node](images/01-ir-node.png)
+
+4. The node registers successfully. Microsoft recommends at least two nodes for high availability; one is enough for a one-off lab migration.
+
+![IR registered](images/01-ir-registered.png)
+
+Back in the portal, the runtime is **Online** with one registered node, `sallam-sqlvm`, role **Dispatcher**, version 5.72.9813.1, **Up to date**:
+
+![IR online in DMS](images/01-dms-ir-online.png)
+
+![DMS overview: Integration Runtime State Online](images/01-dms-overview-online.png)
+
+### Migration wizard
+
+`sallam-cloudmart-dms` → **+ New Migration**
+
+**Scenario**: SQL Server → Azure SQL Database, mode **Offline** (Online is greyed out: DMS does not support online migration to Azure SQL Database). The prerequisites list asks for the schema to exist on the target before the data is copied.
+
+![New migration scenario](images/01-mig-scenario.png)
+
+**1. Source details.** DMS tracks the source through a free **SQL Server instance** resource in Azure (the same resource type Azure Arc uses). The first attempt created `sallam-sqlvm` in East US; on later attempts the answer is **Yes, tracked in Azure** and the existing resource is selected.
+
+| Field | Value |
+|---|---|
+| Is your source SQL Server instance tracked in Azure? | Yes |
+| Resource group | `sallam-cloudmart-RG` |
+| Location | East US |
+| SQL Server Instance | `sallam-sqlvm` |
+
+![Source details](images/01-mig-source-details.png)
+
+> **Problem met:** answering **No** a second time failed with *SQL Server instance already exists with same name*, because the first attempt had already created the resource. Answering **Yes** and selecting it fixed it.
+
+**2. Connect to source SQL Server.** The IR runs on the VM itself, so it reaches SQL Server by its machine name.
+
+| Field | Value | Why |
+|---|---|---|
+| Source server name | `sallam-sqlvm` | |
+| Authentication type | SQL Authentication, `sqladmin` | Login enabled when the VM was created |
+| Encrypt connection | Yes | |
+| Trust server certificate | Yes | Self-signed certificate, same reason as the SSMS problem in 1a |
+
+![Connect to source](images/01-mig-source-connect.png)
+
+**3. Select databases.** DMS lists both source databases through the IR, 16 MB each, Online. Both are selected.
+
+![Select databases](images/01-mig-select-dbs.png)
+
+**4. Connect to target Azure SQL Database.** `sallam-cloudmart-sql-cus.database.windows.net`, SQL Authentication with `sqladmin`.
+
+![Connect to target](images/01-mig-target-connect.png)
+
+**5. Map source and target databases.** Each source database goes to the empty target database with the same name.
+
+![Map source and target](images/01-mig-map.png)
+
+**6. Select database tables to migrate.** All tables, with the missing schema created by DMS.
+
+**7. Summary.** 2 databases, 2 schemas, 4 tables (`Customers`, `Orders`, `DrProbe` in `LabSales`; `DrProbe` in `LabOps`), offline, through the IR node `sallam-sqlvm`.
+
+![Migration summary: source](images/01-mig-summary.png)
+
+![Migration summary: target and DMS](images/01-mig-summary-target.png)
+
+### Run
+
+Both migrations started together and ran in parallel. A few minutes in, both are **In progress**:
+
+![Migrations in progress](images/01-mig-in-progress.png)
+
+Both finished with **Succeeded**:
+
+![Migrations succeeded](images/01-mig-succeeded.png)
 
 ## 1f. Validation
 
@@ -284,7 +393,9 @@ Run [`sql/02-validate.sql`](../sql/02-validate.sql) on the source and on the tar
 
 ## Results
 
-| Database | Started | Finished | Duration | Status |
-|---|---|---|---|---|
-| `LabSales` | | | | |
-| `LabOps` | | | | |
+| Database | Started (12/07/2026, local time UTC+2) | Duration | Status |
+|---|---|---|---|
+| `LabSales` | 14:00:45 | 9.8 min | Succeeded |
+| `LabOps` | 14:00:42 | 10.8 min | Succeeded |
+
+Most of the ten minutes is fixed overhead (DMS preparing the pipeline through the IR, creating the schema, and checking the copy), not data volume: the two databases hold 29 rows in total. A larger database would add copy time on top of this.
