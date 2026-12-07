@@ -1,4 +1,4 @@
-# CloudMart: Database Migration and Disaster Recovery on Azure SQL
+﻿# CloudMart: Database Migration and Disaster Recovery on Azure SQL
 
 A hands-on project for **Azure SQL Database migration and disaster recovery**. Two business databases (`LabSales`, `LabOps`) are moved from SQL Server on a Windows VM to Azure SQL Database (PaaS), then protected against a regional outage with **Active Geo-Replication** and an **Auto-failover Group**. The two DR approaches are tested, timed, priced and compared.
 
@@ -24,8 +24,8 @@ flowchart LR
         p --- p1
         p --- p2
     end
-    subgraph dr[DR region: East US 2]
-        d[(SQL logical server<br/>sallam-cloudmart-sql-eus2)]
+    subgraph dr[DR region: West US 3]
+        d[(SQL logical server<br/>sallam-cloudmart-sql-wus3)]
         d1[(LabSales<br/>readable secondary)]
         d2[(LabOps<br/>readable secondary)]
         d --- d1
@@ -45,7 +45,7 @@ flowchart LR
 | Resource Group | `sallam-cloudmart-RG` | East US |
 | Virtual Machine | `sallam-sqlvm` | SQL Server 2022 Developer on Windows Server 2022 |
 | SQL Server (logical), primary | `sallam-cloudmart-sql-cus` | Central US |
-| SQL Server (logical), DR | `sallam-cloudmart-sql-eus2` | East US 2 (the Azure paired region of Central US) |
+| SQL Server (logical), DR | `sallam-cloudmart-sql-wus3` | West US 3. East US 2, the paired region of Central US, is not available for SQL in this subscription |
 | SQL Databases | `LabSales`, `LabOps` | On both servers after DR is set up |
 | Database Migration Service | `sallam-cloudmart-dms` | Offline migration |
 | Self-hosted Integration Runtime | Installed on `sallam-sqlvm` | Lets DMS read the source |
@@ -60,8 +60,8 @@ All resources are tagged `Project: CloudMart`.
 | # | Part | Azure concepts | Status |
 |---|---|---|---|
 | 1 | [Database migration](docs/01-migration.md) | SQL Server on VM, migration assessment, DMS offline migration, Self-hosted IR | Done |
-| 2 | Active Geo-Replication | Readable secondary, planned failover and failback | Not started |
-| 3 | Failover Group | Multi-database failover, listener endpoints | Not started |
+| 2 | [Active Geo-Replication](docs/02-geo-replication.md) | Readable secondary, planned failover and failback | Done |
+| 3 | [Failover Group](docs/03-failover-group.md) | Multi-database failover, listener endpoints | In progress |
 | 4 | DR and cost comparison | RPO, RTO, pricing, recommendation | Not started |
 
 ## Screenshots
